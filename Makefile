@@ -62,7 +62,7 @@ run-script-narration:
 		--language-code en-US \
 		--model-name gemini-3.1-flash-tts-preview \
 		--voice-name $(NARRATION_VOICE) \
-		--tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued." \
+		--tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Natural. Overall: Mysterious, solemn, subdued." \
 		--max-input-chars $(MAX_INPUT_CHARS) \
 		--output output/$(SCRIPT)-narration.wav \
 		--overwrite \

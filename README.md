@@ -43,6 +43,26 @@ or set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key path.
 
 > ⚠️ **Important**: If you switch between Windows and Ubuntu, recreate the virtual environment on each OS; do not copy `.venv` across platforms.
 
+### Quick Access Alias (Linux/macOS)
+
+For convenience, add this alias to your `.bashrc` or `.zshrc` to auto-activate the virtual environment:
+
+```bash
+alias work-cou-yt='cd ~/dev-projects/cou-yt-tts && source .venv/bin/activate'
+```
+
+Then reload your shell:
+```bash
+source ~/.bashrc  # or source ~/.zshrc
+```
+
+Now you can simply type:
+```bash
+work-cou-yt
+```
+
+This will navigate to the project and activate the virtual environment in one command. Ready to run `make` commands immediately!
+
 ## Available Scripts
 
 The following built-in scripts are available for audio generation:
