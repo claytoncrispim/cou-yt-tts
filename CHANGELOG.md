@@ -25,6 +25,6 @@
 
 ```bash
 gcloud auth application-default login
-gcloud config set project yt-channel-502312
-gcloud auth application-default set-quota-project yt-channel-502312
+gcloud config set project chronicles-of-the-unseen-yt
+gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
 ```

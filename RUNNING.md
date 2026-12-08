@@ -45,8 +45,8 @@ Open the repository folder in VS Code. The workspace is configured to use the lo
 
 ```bash
 gcloud auth application-default login
-gcloud config set project yt-channel-502312
-gcloud auth application-default set-quota-project yt-channel-502312
+gcloud config set project chronicles-of-the-unseen-yt
+gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
 ```
 
 ## 6) Verify local setup (no API calls)
@@ -169,7 +169,7 @@ yt-tts generate \
 - `PERMISSION_DENIED ... requires a quota project`  
   Run:
   ```bash
-  gcloud auth application-default set-quota-project yt-channel-502312
+  gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
   ```
 - `Prompt is only supported for Gemini TTS`  
   Remove `--tone-prompt` or switch to a Gemini model.

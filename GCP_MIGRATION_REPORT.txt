@@ -1,0 +1,111 @@
+Cou YT TTS - Google Cloud Project Migration Report
+Generated: 2026-12-08 (UTC)
+Repository: claytoncrispim/cou-yt-tts
+
+Objective
+- Migrate this app from old GCP project configuration to:
+  chronicles-of-the-unseen-yt
+- Verify Google Cloud Text-to-Speech usage with current project/auth.
+
+What was changed in the repository
+1) Documentation project ID updates (old -> new)
+- File: RUNNING.md
+  - Updated:
+    gcloud config set project yt-channel-502312
+    gcloud auth application-default set-quota-project yt-channel-502312
+  - To:
+    gcloud config set project chronicles-of-the-unseen-yt
+    gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
+  - Also updated troubleshooting quota-project command to new project.
+
+- File: README.md
+  - Added explicit setup commands under ADC section:
+    gcloud config set project chronicles-of-the-unseen-yt
+    gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
+
+- File: CHANGELOG.md
+  - Updated GCP setup examples from old project ID to new project ID.
+
+Google Cloud Console checks performed
+2) Confirmed active project in Console
+- Project shown in UI: chronicles-of-the-unseen-yt
+
+3) Confirmed Text-to-Speech API status
+- Opened:
+  https://console.cloud.google.com/apis/library/texttospeech.googleapis.com?project=chronicles-of-the-unseen-yt
+- Observed status in UI snapshot: API Enabled
+
+Terminal diagnostics and outcomes
+4) Initial gcloud local state (earlier)
+- gcloud project was old project at first:
+  yt-channel-502312
+- Attempt to set new project succeeded:
+  gcloud config set project chronicles-of-the-unseen-yt
+- But token refresh initially failed with:
+  invalid_grant: Bad Request
+
+5) Live synthesis verification attempted
+- Command used (Python in .venv) to call Text-to-Speech:
+  synthesize("test", voice en-US-Chirp3-HD-Algenib)
+
+- Encountered errors during troubleshooting timeline:
+  a) ADC JSON parse failure:
+     DefaultCredentialsError: application_default_credentials.json is not a valid json file
+     (caused by file encoding/content issue)
+  b) After fixing ADC JSON encoding/content format:
+     403 USER_PROJECT_DENIED:
+     Caller lacks serviceusage.services.use on chronicles-of-the-unseen-yt
+  c) Account mismatch found:
+     gcloud account != ADC account in one stage
+  d) Later state (latest):
+     ADC file missing entirely:
+     "Application default credentials have not been set up"
+     and Python call fails with:
+     DefaultCredentialsError: Your default credentials were not found.
+
+6) Important account findings observed
+- At one point:
+  gcloud config account = claytonrpcrispim@gmail.com
+  ADC token identity = franjaloal1980@gmail.com
+- This mismatch explains repeated quota/permission issues.
+
+7) Current latest state (end of this session)
+- gcloud config:
+  account = claytonrpcrispim@gmail.com
+  project = chronicles-of-the-unseen-yt
+- ADC:
+  not configured (missing local ADC file)
+- Result:
+  live TTS call still blocked until ADC is recreated and quota project set.
+
+Required next steps (Ubuntu/Linux machine/session)
+Run these commands in the target environment terminal:
+
+1) Authenticate CLI account
+   gcloud auth login claytonrpcrispim@gmail.com
+   gcloud config set account claytonrpcrispim@gmail.com
+   gcloud config set project chronicles-of-the-unseen-yt
+
+2) Create ADC (interactive OAuth)
+   gcloud auth application-default login --account=claytonrpcrispim@gmail.com
+
+3) Set quota project on ADC
+   gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
+
+4) Verify ADC works
+   gcloud auth application-default print-access-token
+
+5) Verify app end-to-end in repo
+   source .venv/bin/activate
+   python -m pip install -e .
+   python -c "from yt_tts_app.google_tts import TtsRequest, synthesize; req=TtsRequest(text='test', language_code='en-US', sample_rate_hz=24000, output_format='wav', voice_name='en-US-Chirp3-HD-Algenib'); data=synthesize(req); print('AUDIO_BYTES', len(data))"
+
+If you still get USER_PROJECT_DENIED
+- In GCP IAM for chronicles-of-the-unseen-yt, grant the calling principal:
+  roles/serviceusage.serviceUsageConsumer
+- Wait a few minutes for IAM propagation, then retry.
+
+Notes
+- No Google Cloud credentials/secrets were found committed in this repository.
+- Code itself does not hardcode a project ID for auth; it relies on ADC/gcloud context.
+- Browser Console had several 404/warnings while navigating GCP UI; these did not block the key API-enabled check.

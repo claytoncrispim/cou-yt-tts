@@ -35,6 +35,8 @@ Authenticate with Google Cloud ADC:
 
 ```bash
 gcloud auth application-default login
+gcloud config set project chronicles-of-the-unseen-yt
+gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
 ```
 
 or set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key path.
