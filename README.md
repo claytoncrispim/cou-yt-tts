@@ -31,7 +31,7 @@ python -m pip install --upgrade pip setuptools wheel
 python -m pip install -e .
 ```
 
-Authenticate with Google Cloud ADC:
+**GCP Authentication** (same on all platforms):
 
 ```bash
 gcloud auth application-default login
@@ -41,88 +41,265 @@ gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
 
 or set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key path.
 
-If you switch between Windows and Ubuntu, recreate the virtual environment on each OS; do not copy `.venv` across platforms.
+> ⚠️ **Important**: If you switch between Windows and Ubuntu, recreate the virtual environment on each OS; do not copy `.venv` across platforms.
 
-## Usage
+## Available Scripts
 
-List built-in scripts:
+The following built-in scripts are available for audio generation:
+
+```
+mystery_intro
+```
+
+List them anytime with:
 
 ```bash
 yt-tts list-scripts
 ```
 
-Generate WAV from a built-in script:
+## Generating Audio
 
+### Quick Start
+
+Generate a default WAV file from a built-in script:
+
+**Ubuntu/Linux:**
 ```bash
-yt-tts generate --script breakfast_intro
+yt-tts generate --script mystery_intro
 ```
 
-By default, generation uses voice `en-US-Chirp3-HD-Algenib` for consistency.
+**Windows PowerShell:**
+```powershell
+python -m yt_tts_app.cli generate --script mystery_intro
+```
 
-Generate from custom text:
+**Using Makefile (Ubuntu/Linux only):**
+```bash
+make run-script SCRIPT=mystery_intro
+```
 
+By default, generation uses voice `en-US-Chirp3-HD-Algenib` for consistency and outputs to `output/<script_name>.wav`.
+
+### Generate Specific Styles
+
+#### 1. **Standard Generate** (Default voice and settings)
+
+**Ubuntu/Linux - CLI:**
+```bash
+yt-tts generate --script mystery_intro
+```
+
+**Ubuntu/Linux - Makefile:**
+```bash
+make run-script SCRIPT=mystery_intro
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate --script mystery_intro
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script.ps1 -ScriptName mystery_intro
+```
+
+#### 2. **Warm Tone Generate** (Gemini model with warm, welcoming tone)
+
+**Ubuntu/Linux - CLI:**
+```bash
+yt-tts generate \
+  --script mystery_intro \
+  --language-code en-US \
+  --model-name gemini-3.1-flash-tts-preview \
+  --voice-name Algenib \
+  --tone-prompt "Read aloud in a warm, welcoming tone." \
+  --output output/mystery_intro-warm.wav \
+  --overwrite
+```
+
+**Ubuntu/Linux - Makefile:**
+```bash
+make run-script-warm SCRIPT=mystery_intro
+# Or with custom voice:
+make run-script-warm SCRIPT=mystery_intro WARM_VOICE=Achernar
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate `
+  --script mystery_intro `
+  --language-code en-US `
+  --model-name gemini-3.1-flash-tts-preview `
+  --voice-name Algenib `
+  --tone-prompt "Read aloud in a warm, welcoming tone." `
+  --output output/mystery_intro-warm.wav `
+  --overwrite
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-warm.ps1 -ScriptName mystery_intro
+# Or with custom voice:
+.\scripts\run-script-warm.ps1 -ScriptName mystery_intro -VoiceName Achernar
+```
+
+#### 3. **Friend Tone Generate** (Gemini model with instructional, friendly tone)
+
+**Ubuntu/Linux - CLI:**
+```bash
+yt-tts generate \
+  --script mystery_intro \
+  --language-code en-US \
+  --model-name gemini-3.1-flash-tts-preview \
+  --voice-name Algenib \
+  --tone-prompt "Tone: Out loud. Style: Instructional. Pacing: Medium-fast speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate, especially for cooking terms. Overall: Friendly, approachable, and informative, suitable for a home cooking audience." \
+  --max-input-chars 4500 \
+  --output output/mystery_intro-friend.wav \
+  --overwrite
+```
+
+**Ubuntu/Linux - Makefile:**
+```bash
+make run-script-friend SCRIPT=mystery_intro
+# Or with custom voice:
+make run-script-friend SCRIPT=mystery_intro WARM_VOICE=Achernar
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate `
+  --script mystery_intro `
+  --language-code en-US `
+  --model-name gemini-3.1-flash-tts-preview `
+  --voice-name Algenib `
+  --tone-prompt "Tone: Out loud. Style: Instructional. Pacing: Medium-fast speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate, especially for cooking terms. Overall: Friendly, approachable, and informative, suitable for a home cooking audience." `
+  --max-input-chars 4500 `
+  --output output/mystery_intro-friend.wav `
+  --overwrite
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-friend.ps1 -ScriptName mystery_intro
+# Or with custom voice:
+.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -VoiceName Achernar
+```
+
+### Advanced Options
+
+#### Dry Run (Test without generating audio)
+
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --dry-run
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate --script mystery_intro --dry-run
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun
+```
+
+#### Verbose Chunks (Audit chunk-level sizing before synthesis)
+
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --dry-run --verbose-chunks
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate --script mystery_intro --dry-run --verbose-chunks
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun -VerboseChunks
+```
+
+#### Custom Pricing Estimate (EUR per 1M characters)
+
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --dry-run --verbose-chunks --cost-eur-per-1m-chars 24.50
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate --script mystery_intro --dry-run --verbose-chunks --cost-eur-per-1m-chars 24.50
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun -VerboseChunks -CostEurPer1MChars 24.50
+```
+
+#### Custom Text (instead of built-in script)
+
+**Ubuntu/Linux:**
 ```bash
 yt-tts generate --text "Hello from Cou"
 ```
 
-Generate with a tone/style prompt:
-
-```bash
-yt-tts generate \
-  --script breakfast_intro \
-  --model-name gemini-3.1-flash-tts-preview \
-  --voice-name Achernar \
-  --tone-prompt "Read aloud in a warm, welcoming tone."
-```
-
-Run without calling Google Cloud:
-
-```bash
-yt-tts generate --script breakfast_intro --dry-run
-```
-
-Audit chunk-level sizing and previews before synthesis:
-
-```bash
-yt-tts generate --script breakfast_intro --dry-run --verbose-chunks
-```
-
-Tune the estimate rate (EUR) explicitly:
-
-```bash
-yt-tts generate --script breakfast_intro --dry-run --verbose-chunks --cost-eur-per-1m-chars 24.50
-```
-
-On Windows PowerShell, if `make` is not installed, use the helper scripts:
-
+**Windows PowerShell:**
 ```powershell
-.\scripts\run-script.ps1 -ScriptName breakfast_intro
-.\scripts\run-script-warm.ps1 -ScriptName breakfast_intro
+python -m yt_tts_app.cli generate --text "Hello from Cou"
 ```
 
-Enable chunk audit output in PowerShell:
+#### Custom Output Path
 
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --output custom_output/my_audio.wav --overwrite
+```
+
+**Windows PowerShell:**
 ```powershell
-.\scripts\run-script-friend.ps1 -ScriptName choc-coconut-bars_video -DryRun -VerboseChunks
+python -m yt_tts_app.cli generate --script mystery_intro --output custom_output/my_audio.wav --overwrite
 ```
 
-Override pricing in PowerShell (EUR per 1M chars):
+#### Different Audio Format (MP3)
 
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --output output/mystery_intro.mp3
+```
+
+**Windows PowerShell:**
 ```powershell
-.\scripts\run-script-friend.ps1 -ScriptName choc-coconut-bars_video -DryRun -VerboseChunks -CostEurPer1MChars 24.50
+python -m yt_tts_app.cli generate --script mystery_intro --output output/mystery_intro.mp3
 ```
 
-All PowerShell helper scripts now pass `--max-input-chars` (default `4500`).
-Override it when needed:
+#### Custom Voice Name
 
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --script mystery_intro --voice-name Achernar
+```
+
+**Windows PowerShell:**
 ```powershell
-.\scripts\run-script-friend.ps1 -ScriptName choc-coconut-bars_video -MaxInputChars 4800
+python -m yt_tts_app.cli generate --script mystery_intro --voice-name Achernar
 ```
 
-Warm generation defaults to voice `Algenib`; you can override it with:
+### Complete Command Reference
 
-- Make (Linux/Ubuntu): `make run-script-warm SCRIPT=<name> WARM_VOICE=<voice_name>`
-- PowerShell (Windows): `.\scripts\run-script-warm.ps1 -ScriptName <name> -VoiceName <voice_name>`
+For a full list of all available options:
+
+**Ubuntu/Linux:**
+```bash
+yt-tts generate --help
+```
+
+**Windows PowerShell:**
+```powershell
+python -m yt_tts_app.cli generate --help
+```
 
 ## Internal and credit-safety notes
 
