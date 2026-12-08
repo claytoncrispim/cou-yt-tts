@@ -247,10 +247,6 @@ def handle_generate(args: argparse.Namespace) -> int:
         )
 
     output_path = _resolve_output_path(args, output_stem)
-    if output_path.exists() and not args.overwrite:
-        raise FileExistsError(
-            f"Output file already exists: {output_path}. Use --overwrite to replace it."
-        )
 
     if args.dry_run:
         tone_suffix = f', tone="{args.tone_prompt}"' if args.tone_prompt else ""
@@ -265,6 +261,12 @@ def handle_generate(args: argparse.Namespace) -> int:
         if args.verbose_chunks:
             _print_chunk_details(text_chunks, args)
         return 0
+
+    # Only check for existing files when actually generating (not in dry-run mode)
+    if output_path.exists() and not args.overwrite:
+        raise FileExistsError(
+            f"Output file already exists: {output_path}. Use --overwrite to replace it."
+        )
 
     if args.verbose_chunks:
         _print_chunk_details(text_chunks, args)
