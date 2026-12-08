@@ -104,7 +104,49 @@ python -m yt_tts_app.cli generate --script mystery_intro
 .\scripts\run-script.ps1 -ScriptName mystery_intro
 ```
 
-#### 2. **Warm Tone Generate** (Gemini model with warm, welcoming tone)
+#### 2. **Documentary Narration Tone Generate** (Gemini model with calm, documentary narration)
+
+**Ubuntu/Linux - CLI:**
+```bash
+yt-tts generate \
+  --script mystery_intro \
+  --language-code en-US \
+  --model-name gemini-3.1-flash-tts-preview \
+  --voice-name Algenib \
+  --tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued." \
+  --max-input-chars 4500 \
+  --output output/mystery_intro-narration.wav \
+  --overwrite
+```
+
+**Ubuntu/Linux - Makefile:**
+```bash
+make run-script-narration SCRIPT=mystery_intro
+# Or with custom voice:
+make run-script-narration SCRIPT=mystery_intro NARRATION_VOICE=Achernar
+```
+
+**Windows PowerShell - Direct:**
+```powershell
+python -m yt_tts_app.cli generate `
+  --script mystery_intro `
+  --language-code en-US `
+  --model-name gemini-3.1-flash-tts-preview `
+  --voice-name Algenib `
+  --tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued." `
+  --max-input-chars 4500 `
+  --output output/mystery_intro-narration.wav `
+  --overwrite
+```
+
+**Windows PowerShell - Helper Script:**
+```powershell
+.\scripts\run-script-narration.ps1 -ScriptName mystery_intro
+# Or with custom voice:
+.\scripts\run-script-narration.ps1 -ScriptName mystery_intro -VoiceName Achernar
+```
+
+#### 3. **Warm Tone Generate** (Gemini model with warm, welcoming tone)
 
 **Ubuntu/Linux - CLI:**
 ```bash
@@ -144,7 +186,7 @@ python -m yt_tts_app.cli generate `
 .\scripts\run-script-warm.ps1 -ScriptName mystery_intro -VoiceName Achernar
 ```
 
-#### 3. **Friend Tone Generate** (Gemini model with instructional, friendly tone)
+#### 4. **Friend Tone Generate** (Gemini model with instructional, friendly tone)
 
 **Ubuntu/Linux - CLI:**
 ```bash
@@ -310,18 +352,20 @@ Voice and tone configurations are located in multiple places depending on how yo
 | `src/yt_tts_app/config.py` line 9 | DEFAULT_VOICE_NAME | `en-US-Chirp3-HD-Algenib` | Global default voice |
 | `src/yt_tts_app/config.py` line 10 | DEFAULT_TONE_PROMPT | `None` (empty) | Global default tone |
 | `src/yt_tts_app/cli.py` lines 60-78 | CLI Arguments | `--voice-name`, `--tone-prompt`, `--model-name` | Per-command overrides |
-| `Makefile` line 55 | run-script-warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Linux/Mac) |
-| `Makefile` line 73 | run-script-friend tone | Long instructional prompt | Friend tone preset (Linux/Mac) |
+| `Makefile` line 56 | run-script-narration tone | Documentary narration prompt | Narration tone preset (Linux/Mac) |
+| `Makefile` line 76 | run-script-warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Linux/Mac) |
+| `Makefile` line 94 | run-script-friend tone | Long instructional prompt | Friend tone preset (Linux/Mac) |
+| `scripts/run-script-narration.ps1` line 36-37 | Narration tone | Documentary narration prompt | Narration tone preset (Windows) |
 | `scripts/run-script-warm.ps1` line 36-37 | Warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Windows) |
 | `scripts/run-script-friend.ps1` line 36-37 | Friend tone | Long instructional prompt | Friend tone preset (Windows) |
 | `README.md` | Examples | Various | Documentation examples |
 
-**Note:** Makefile and PowerShell tone prompts should be kept synchronized for a consistent user experience across platforms.
+**Note:** Makefile, PowerShell, and tone prompts across all three styles (narration, warm, friend) should be kept synchronized for a consistent user experience across platforms.
 
 **To customize for Chronicles of the Unseen:**
 
-1. Update **Makefile** lines 55 & 73 with historical/mysterious tone prompts
-2. Update **PowerShell scripts** to match (keep in sync)
+1. Update **Makefile** lines 56, 76 & 94 with historical/mysterious tone prompts for all three styles
+2. Update **PowerShell scripts** to match (keep in sync for narration, warm, and friend)
 3. Update **README.md** examples if needed
 4. Optionally update **config.py** for global defaults
 
