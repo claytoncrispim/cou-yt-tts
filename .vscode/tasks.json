@@ -1,0 +1,109 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install: editable",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": [
+        "-m",
+        "pip",
+        "install",
+        "-e",
+        "."
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: unittest",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_*.py"
+      ],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run: list scripts",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "windows": {
+        "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+      },
+      "linux": {
+        "command": "${workspaceFolder}/.venv/bin/python"
+      },
+      "args": [
+        "-c",
+        "from yt_tts_app.cli import main; raise SystemExit(main(['list-scripts']))"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Windows: run script (PowerShell)",
+      "type": "shell",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}\\scripts\\run-script.ps1",
+          "-ScriptName",
+          "breakfast_intro"
+        ]
+      },
+      "linux": {
+        "command": "echo",
+        "args": [
+          "Use make run-script SCRIPT=<script_name> on Linux/Ubuntu"
+        ]
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Windows: run script warm (PowerShell)",
+      "type": "shell",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}\\scripts\\run-script-warm.ps1",
+          "-ScriptName",
+          "breakfast_intro"
+        ]
+      },
+      "linux": {
+        "command": "echo",
+        "args": [
+          "Use make run-script-warm SCRIPT=<script_name> on Linux/Ubuntu"
+        ]
+      },
+      "problemMatcher": []
+    }
+  ]
+}

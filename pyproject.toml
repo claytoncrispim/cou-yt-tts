@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cou-yt-tts"
+version = "0.1.0"
+description = "Local Google Cloud TTS scaffolding for YouTube Shorts narration"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "google-cloud-texttospeech>=2.16.0",
+]
+
+[project.scripts]
+yt-tts = "yt_tts_app.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
