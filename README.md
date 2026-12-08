@@ -301,6 +301,30 @@ yt-tts generate --help
 python -m yt_tts_app.cli generate --help
 ```
 
+## Configuration Reference
+
+Voice and tone configurations are located in multiple places depending on how you want to customize them:
+
+| Location | Setting | Current Value | Edit For |
+|----------|---------|----------------|----------|
+| `src/yt_tts_app/config.py` line 9 | DEFAULT_VOICE_NAME | `en-US-Chirp3-HD-Algenib` | Global default voice |
+| `src/yt_tts_app/config.py` line 10 | DEFAULT_TONE_PROMPT | `None` (empty) | Global default tone |
+| `src/yt_tts_app/cli.py` lines 60-78 | CLI Arguments | `--voice-name`, `--tone-prompt`, `--model-name` | Per-command overrides |
+| `Makefile` line 55 | run-script-warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Linux/Mac) |
+| `Makefile` line 73 | run-script-friend tone | Long instructional prompt | Friend tone preset (Linux/Mac) |
+| `scripts/run-script-warm.ps1` line 36-37 | Warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Windows) |
+| `scripts/run-script-friend.ps1` line 36-37 | Friend tone | Long instructional prompt | Friend tone preset (Windows) |
+| `README.md` | Examples | Various | Documentation examples |
+
+**Note:** Makefile and PowerShell tone prompts should be kept synchronized for a consistent user experience across platforms.
+
+**To customize for Chronicles of the Unseen:**
+
+1. Update **Makefile** lines 55 & 73 with historical/mysterious tone prompts
+2. Update **PowerShell scripts** to match (keep in sync)
+3. Update **README.md** examples if needed
+4. Optionally update **config.py** for global defaults
+
 ## Internal and credit-safety notes
 
 - internal use only
