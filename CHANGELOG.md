@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-10
+
+### Added
+
+- Gemini 3.8 Flash TTS routing through `google-genai` with `v1beta`.
+- `speech_metadata.style` delivery for Gemini tone prompts.
+- Automatic `.env` loading with `GEMINI_API_KEY`.
+- Voice/model-specific output filenames.
+- Shared `DEFAULT_NARRATION_STYLE_PROMPT` configuration.
+
+### Changed
+
+- Gemini narration uses plain text, while supported Google Cloud voices continue to use SSML.
+- The narration Makefile target and PowerShell helper now load their style prompt from `config.py`.
+- README, running instructions, and the SSML guide now describe the current two-transport pipeline.
+
 ## 2026-07-15
 
 ### Added

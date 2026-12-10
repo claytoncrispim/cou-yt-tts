@@ -13,15 +13,15 @@ class CliTests(unittest.TestCase):
         with redirect_stdout(out):
             exit_code = cli.main(["list-scripts"])
         self.assertEqual(exit_code, 0)
-        self.assertIn("breakfast_intro", out.getvalue())
+        self.assertIn("mystery_intro", out.getvalue())
 
     def test_generate_dry_run(self) -> None:
         out = StringIO()
         with redirect_stdout(out):
-            exit_code = cli.main(["generate", "--script", "breakfast_intro", "--dry-run"])
+            exit_code = cli.main(["generate", "--script", "mystery_intro", "--dry-run"])
         self.assertEqual(exit_code, 0)
         self.assertIn("Dry run:", out.getvalue())
-        self.assertIn("voice=en-US-Chirp3-HD-Algenib", out.getvalue())
+        self.assertIn("voice=en-US-Neural2-D", out.getvalue())
 
     def test_generate_dry_run_with_tone_prompt(self) -> None:
         out = StringIO()
@@ -30,30 +30,36 @@ class CliTests(unittest.TestCase):
                 [
                     "generate",
                     "--script",
-                    "breakfast_intro",
+                    "mystery_intro",
                     "--dry-run",
                     "--model-name",
-                    "gemini-3.1-flash-tts-preview",
+                    "gemini-3.8-flash-tts",
+                    "--voice-name",
+                    "Algenib",
                     "--tone-prompt",
                     "Read aloud in a warm, welcoming tone.",
                 ]
             )
         self.assertEqual(exit_code, 0)
-        self.assertIn('tone="Read aloud in a warm, welcoming tone."', out.getvalue())
-        self.assertIn("model=gemini-3.1-flash-tts-preview", out.getvalue())
+        self.assertIn("transport=google-genai", out.getvalue())
+        self.assertIn("model_name=gemini-3.8-flash-tts", out.getvalue())
+        self.assertIn("tone_prompt=active", out.getvalue())
 
-    def test_generate_tone_prompt_requires_gemini_model(self) -> None:
-        with self.assertRaises(ValueError):
+    def test_generate_omits_tone_prompt_without_gemini_model(self) -> None:
+        out = StringIO()
+        with redirect_stdout(out):
             cli.main(
                 [
                     "generate",
                     "--script",
-                    "breakfast_intro",
+                    "mystery_intro",
                     "--dry-run",
                     "--tone-prompt",
                     "Read aloud in a warm, welcoming tone.",
                 ]
             )
+        self.assertIn("transport=google-cloud-texttospeech", out.getvalue())
+        self.assertIn("tone_prompt=omitted", out.getvalue())
 
     def test_generate_enforces_max_input_chars(self) -> None:
         long_text = "x" * 20

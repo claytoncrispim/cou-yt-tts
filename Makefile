@@ -15,6 +15,8 @@ help:
 	@echo ""
 	@echo "Voice customization:"
 	@echo "  make run-script-narration SCRIPT=<name> NARRATION_VOICE=<voice_name>"
+	@echo "  make run-script-narration SCRIPT=mystery_test NARRATION_VOICE=en-US-Chirp3-HD-Charon"
+	@echo "  make run-script-narration SCRIPT=mystery_test NARRATION_VOICE=en-US-Chirp3-HD-Fenrir"
 	@echo "  make run-script-warm SCRIPT=<name> WARM_VOICE=<voice_name>"
 	@echo "  make run-script-friend SCRIPT=<name> FRIEND_VOICE=<voice_name>"
 	@echo ""
@@ -30,8 +32,16 @@ NARRATION_VOICE ?= Algenib
 WARM_VOICE ?= Algenib
 FRIEND_VOICE ?= Algenib
 MAX_INPUT_CHARS ?= 4500
+MODEL_NAME ?= gemini-3.8-flash-tts
+TONE_PROMPT ?= $(shell python -c "from yt_tts_app.config import DEFAULT_NARRATION_STYLE_PROMPT; print(DEFAULT_NARRATION_STYLE_PROMPT)")
 VERBOSE_CHUNKS ?=
 DRY_RUN ?=
+MODEL_NAME_ORIGIN := $(origin MODEL_NAME)
+MODEL_NAME_EXPLICIT := $(filter command line environment,$(MODEL_NAME_ORIGIN))
+USE_GEMINI_OPTIONS := $(or $(filter Algenib Achernar,$(NARRATION_VOICE)),$(and $(MODEL_NAME_EXPLICIT),$(filter gemini-%,$(MODEL_NAME))))
+SAFE_VOICE := $(shell printf '%s' "$(NARRATION_VOICE)" | sed 's/[^A-Za-z0-9._-]/-/g')
+SAFE_MODEL := $(shell printf '%s' "$(MODEL_NAME)" | sed 's/[^A-Za-z0-9._-]/-/g')
+NARRATION_OUTPUT := output/$(SCRIPT)-narration-$(SAFE_VOICE)$(if $(and $(USE_GEMINI_OPTIONS),$(SAFE_MODEL)),-$(SAFE_MODEL)).wav
 
 # List all available scripts
 list-scripts:
@@ -54,17 +64,19 @@ run-script-narration:
 	@if [ -z "$(SCRIPT)" ]; then \
 		echo "Usage: make run-script-narration SCRIPT=<script_name> [NARRATION_VOICE=<voice_name>]"; \
 		echo "Example: make run-script-narration SCRIPT=mystery_intro"; \
-		echo "         make run-script-narration SCRIPT=mystery_intro NARRATION_VOICE=Achernar"; \
+		echo "         make run-script-narration SCRIPT=mystery_intro NARRATION_VOICE=en-US-Chirp3-HD-Charon"; \
+		echo "         make run-script-narration SCRIPT=mystery_intro NARRATION_VOICE=en-US-Chirp3-HD-Fenrir"; \
 		exit 1; \
 	fi
 	yt-tts generate \
 		--script $(SCRIPT) \
 		--language-code en-US \
-		--model-name gemini-3.1-flash-tts-preview \
 		--voice-name $(NARRATION_VOICE) \
-		--tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Natural. Overall: Mysterious, solemn, subdued." \
+		$(if $(USE_GEMINI_OPTIONS),--model-name $(MODEL_NAME)) \
+		$(if $(USE_GEMINI_OPTIONS),$(if $(TONE_PROMPT),--tone-prompt "$(TONE_PROMPT)")) \
 		--max-input-chars $(MAX_INPUT_CHARS) \
-		--output output/$(SCRIPT)-narration.wav \
+		--enable-prosody \
+		--output $(NARRATION_OUTPUT) \
 		--overwrite \
 		$(if $(VERBOSE_CHUNKS), --verbose-chunks) \
 		$(if $(DRY_RUN), --dry-run)

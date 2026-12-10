@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ScriptName,
 
-    [string]$VoiceName = "Algenib",
+    [string]$VoiceName = "Algenib", # Override with en-US-Chirp3-HD-Charon or en-US-Chirp3-HD-Fenrir for A/B tests.
 
     [int]$MaxInputChars = 4500,
 
@@ -14,7 +14,11 @@ param(
 
     [double]$EurPerUsd,
 
-    [switch]$DryRun
+    [switch]$DryRun,
+
+    [string]$ModelName = "gemini-3.8-flash-tts",
+
+    [string]$TonePrompt
 )
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -25,15 +29,48 @@ if (-not (Test-Path $pythonExe)) {
     exit 1
 }
 
+if (-not $PSBoundParameters.ContainsKey('TonePrompt')) {
+    $TonePrompt = & $pythonExe -c "from yt_tts_app.config import DEFAULT_NARRATION_STYLE_PROMPT; print(DEFAULT_NARRATION_STYLE_PROMPT)"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Unable to load DEFAULT_NARRATION_STYLE_PROMPT from yt_tts_app.config."
+        exit $LASTEXITCODE
+    }
+    $TonePrompt = $TonePrompt -join [Environment]::NewLine
+}
+
+$isGeminiVoice = $VoiceName -in @("Algenib", "Achernar")
+$modelExplicit = $PSBoundParameters.ContainsKey('ModelName')
+$useGeminiOptions = $isGeminiVoice -or ($modelExplicit -and $ModelName -match '^gemini-')
+
+function Get-SafeSegment {
+    param([string]$Value)
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return "default"
+    }
+
+    $safe = ($Value -replace '[^A-Za-z0-9._-]', '-').Trim('-')
+    if ([string]::IsNullOrWhiteSpace($safe)) {
+        return "default"
+    }
+    return $safe
+}
+
+$safeVoice = Get-SafeSegment $VoiceName
+$safeModel = if ($useGeminiOptions -and $ModelName) { Get-SafeSegment $ModelName } else { $null }
+$outputPath = if ($safeModel) {
+    "output/$ScriptName-narration-$safeVoice-$safeModel.wav"
+} else {
+    "output/$ScriptName-narration-$safeVoice.wav"
+}
+
 $argsList = @(
     "generate",
     "--script", $ScriptName,
     "--language-code", "en-US",
-    "--model-name", "gemini-3.1-flash-tts-preview",
     "--voice-name", $VoiceName,
-    "--tone-prompt", "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued.",
     "--max-input-chars", $MaxInputChars,
-    "--output", "output/$ScriptName-friend.wav",
+    "--enable-prosody",
+    "--output", $outputPath,
     "--overwrite"
 )
 
@@ -55,6 +92,14 @@ if ($PSBoundParameters.ContainsKey('CostUsdPer1MChars')) {
 
 if ($PSBoundParameters.ContainsKey('EurPerUsd')) {
     $argsList += @("--eur-per-usd", $EurPerUsd)
+}
+
+if ($useGeminiOptions -and $ModelName) {
+    $argsList += @("--model-name", $ModelName)
+}
+
+if ($useGeminiOptions -and $TonePrompt) {
+    $argsList += @("--tone-prompt", $TonePrompt)
 }
 
 Push-Location $repoRoot

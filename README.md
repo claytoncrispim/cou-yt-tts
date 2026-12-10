@@ -1,26 +1,15 @@
 # Cou YT TTS
 
-Internal-only scaffold for a local Python app that will use Google Cloud Text-to-Speech for YouTube Shorts narration.
+Internal narration generator for the **Chronicles of the Unseen** channel. It supports:
 
-## Goal
-
-- generate narration audio with Google Cloud TTS
-- keep reusable narration text in code
-- expose a simple local CLI
-- keep usage conservative because the linked Google Cloud project has limited credits
+- Gemini TTS through `google-genai`
+- Google Cloud TTS voices through `google.cloud.texttospeech`
+- SSML pacing and prosody for supported non-Gemini voices
+- sentence-aware chunking and WAV output
 
 ## Setup
 
-Create a virtual environment in the project root and install the package in editable mode.
-
-### Ubuntu / Linux
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
-python -m pip install -e .
-```
+Create an OS-local virtual environment and install the project:
 
 ### Windows PowerShell
 
@@ -31,7 +20,30 @@ python -m pip install --upgrade pip setuptools wheel
 python -m pip install -e .
 ```
 
-**GCP Authentication** (same on all platforms):
+### Ubuntu / Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -e .
+```
+
+Do not copy `.venv` between Windows and Linux.
+
+## Authentication
+
+The CLI loads a local `.env` automatically.
+
+For Gemini TTS, create `.env` in the repository root:
+
+```dotenv
+GEMINI_API_KEY=your_key_here
+```
+
+`.env` is ignored by Git. Use [.env.example](.env.example) as the template.
+
+For Cloud Text-to-Speech voices, use Application Default Credentials:
 
 ```bash
 gcloud auth application-default login
@@ -39,378 +51,160 @@ gcloud config set project chronicles-of-the-unseen-yt
 gcloud auth application-default set-quota-project chronicles-of-the-unseen-yt
 ```
 
-or set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key path.
-
-> ⚠️ **Important**: If you switch between Windows and Ubuntu, recreate the virtual environment on each OS; do not copy `.venv` across platforms.
-
-### Quick Access Alias (Linux/macOS)
-
-For convenience, add this alias to your `.bashrc` or `.zshrc` to auto-activate the virtual environment:
-
-```bash
-alias work-cou-yt='cd ~/dev-projects/cou-yt-tts && source .venv/bin/activate'
-```
-
-Then reload your shell:
-```bash
-source ~/.bashrc  # or source ~/.zshrc
-```
-
-Now you can simply type:
-```bash
-work-cou-yt
-```
-
-This will navigate to the project and activate the virtual environment in one command. Ready to run `make` commands immediately!
-
-## Available Scripts
-
-The following built-in scripts are available for audio generation:
-
-```
-mystery_intro
-```
-
-List them anytime with:
+## Available scripts
 
 ```bash
 yt-tts list-scripts
 ```
 
-## Generating Audio
+## Generate Gemini narration
 
-### Quick Start
+The narration helper defaults to:
 
-Generate a default WAV file from a built-in script:
+- voice: `Algenib`
+- model: `gemini-3.8-flash-tts`
+- style: `DEFAULT_NARRATION_STYLE_PROMPT` from `src/yt_tts_app/config.py`
+- API path: `google-genai` / `v1beta`
+- input mode: plain text with `speech_metadata.style`
 
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro
-```
+### Windows PowerShell
 
-**Windows PowerShell:**
+Run from the repository root:
+
 ```powershell
-python -m yt_tts_app.cli generate --script mystery_intro
+.\scripts\run-script-narration.ps1 -ScriptName mystery_test
 ```
 
-**Using Makefile (Ubuntu/Linux only):**
+Do not omit the `.\` prefix.
+
+### Ubuntu / Linux
+
 ```bash
-make run-script SCRIPT=mystery_intro
+make run-script-narration SCRIPT=mystery_test
 ```
 
-By default, generation uses voice `en-US-Chirp3-HD-Algenib` for consistency and outputs to `output/<script_name>.wav`.
+The default output is:
 
-### Generate Specific Styles
-
-#### 1. **Standard Generate** (Default voice and settings)
-
-**Ubuntu/Linux - CLI:**
-```bash
-yt-tts generate --script mystery_intro
+```text
+output/mystery_test-narration-Algenib-gemini-3.8-flash-tts.wav
 ```
 
-**Ubuntu/Linux - Makefile:**
-```bash
-make run-script SCRIPT=mystery_intro
-```
+The CLI may appear idle while a single API chunk is generated; it prints the output path when complete.
 
-**Windows PowerShell - Direct:**
+## Compare other voices
+
+Cloud voices continue using `google.cloud.texttospeech` with SSML enabled:
+
 ```powershell
-python -m yt_tts_app.cli generate --script mystery_intro
+.\scripts\run-script-narration.ps1 `
+  -ScriptName mystery_test `
+  -VoiceName en-US-Chirp3-HD-Charon
 ```
 
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script.ps1 -ScriptName mystery_intro
-```
-
-#### 2. **Documentary Narration Tone Generate** (Gemini model with calm, documentary narration)
-
-**Ubuntu/Linux - CLI:**
 ```bash
-yt-tts generate \
-  --script mystery_intro \
-  --language-code en-US \
-  --model-name gemini-3.1-flash-tts-preview \
-  --voice-name Algenib \
-  --tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued." \
-  --max-input-chars 4500 \
-  --output output/mystery_intro-narration.wav \
-  --overwrite
+make run-script-narration \
+  SCRIPT=mystery_test \
+  NARRATION_VOICE=en-US-Chirp3-HD-Charon
 ```
 
-**Ubuntu/Linux - Makefile:**
+This creates a separate file:
+
+```text
+output/mystery_test-narration-en-US-Chirp3-HD-Charon.wav
+```
+
+## Dry run and chunk audit
+
+Dry runs make no synthesis request:
+
+```powershell
+.\scripts\run-script-narration.ps1 `
+  -ScriptName mystery_test `
+  -DryRun `
+  -VerboseChunks
+```
+
 ```bash
-make run-script-narration SCRIPT=mystery_intro
-# Or with custom voice:
-make run-script-narration SCRIPT=mystery_intro NARRATION_VOICE=Achernar
+make run-script-narration \
+  SCRIPT=mystery_test \
+  DRY_RUN=1 \
+  VERBOSE_CHUNKS=1
 ```
 
-**Windows PowerShell - Direct:**
+The output reports:
+
+- selected voice
+- `google-genai` or `google-cloud-texttospeech` transport
+- `text` or `ssml` input mode
+- active/omitted model and tone prompt
+- resolved output filename
+- chunk sizes and estimates
+
+## Override the narration style
+
 ```powershell
-python -m yt_tts_app.cli generate `
-  --script mystery_intro `
-  --language-code en-US `
-  --model-name gemini-3.1-flash-tts-preview `
-  --voice-name Algenib `
-  --tone-prompt "Tone: Calm. Style: Documentary. Pacing: Medium speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate. Overall: Mysterious, solemn, subdued." `
-  --max-input-chars 4500 `
-  --output output/mystery_intro-narration.wav `
-  --overwrite
+.\scripts\run-script-narration.ps1 `
+  -ScriptName mystery_test `
+  -TonePrompt "Read with restrained, scholarly intensity."
 ```
 
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-narration.ps1 -ScriptName mystery_intro
-# Or with custom voice:
-.\scripts\run-script-narration.ps1 -ScriptName mystery_intro -VoiceName Achernar
-```
-
-#### 3. **Warm Tone Generate** (Gemini model with warm, welcoming tone)
-
-**Ubuntu/Linux - CLI:**
 ```bash
-yt-tts generate \
-  --script mystery_intro \
-  --language-code en-US \
-  --model-name gemini-3.1-flash-tts-preview \
-  --voice-name Algenib \
-  --tone-prompt "Read aloud in a warm, welcoming tone." \
-  --output output/mystery_intro-warm.wav \
-  --overwrite
+make run-script-narration \
+  SCRIPT=mystery_test \
+  TONE_PROMPT="Read with restrained, scholarly intensity."
 ```
 
-**Ubuntu/Linux - Makefile:**
-```bash
-make run-script-warm SCRIPT=mystery_intro
-# Or with custom voice:
-make run-script-warm SCRIPT=mystery_intro WARM_VOICE=Achernar
-```
+When no override is supplied, both wrappers read `DEFAULT_NARRATION_STYLE_PROMPT` from [config.py](src/yt_tts_app/config.py).
 
-**Windows PowerShell - Direct:**
-```powershell
-python -m yt_tts_app.cli generate `
-  --script mystery_intro `
-  --language-code en-US `
-  --model-name gemini-3.1-flash-tts-preview `
-  --voice-name Algenib `
-  --tone-prompt "Read aloud in a warm, welcoming tone." `
-  --output output/mystery_intro-warm.wav `
-  --overwrite
-```
+## Direct CLI
 
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-warm.ps1 -ScriptName mystery_intro
-# Or with custom voice:
-.\scripts\run-script-warm.ps1 -ScriptName mystery_intro -VoiceName Achernar
-```
+Gemini:
 
-#### 4. **Friend Tone Generate** (Gemini model with instructional, friendly tone)
-
-**Ubuntu/Linux - CLI:**
 ```bash
 yt-tts generate \
-  --script mystery_intro \
-  --language-code en-US \
-  --model-name gemini-3.1-flash-tts-preview \
+  --script mystery_test \
   --voice-name Algenib \
-  --tone-prompt "Tone: Out loud. Style: Instructional. Pacing: Medium-fast speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate, especially for cooking terms. Overall: Friendly, approachable, and informative, suitable for a home cooking audience." \
-  --max-input-chars 4500 \
-  --output output/mystery_intro-friend.wav \
+  --model-name gemini-3.8-flash-tts \
+  --tone-prompt "Read with restrained, scholarly intensity." \
+  --enable-prosody \
+  --dry-run \
+  --verbose-chunks
+```
+
+`--enable-prosody` is accepted for shared wrappers, but Gemini uses plain text plus `speech_metadata.style`; SSML tags are not injected for Gemini.
+
+Cloud TTS with SSML:
+
+```bash
+yt-tts generate \
+  --script mystery_test \
+  --voice-name en-US-Chirp3-HD-Charon \
+  --enable-prosody \
+  --output output/mystery_test-charon.wav \
   --overwrite
 ```
 
-**Ubuntu/Linux - Makefile:**
-```bash
-make run-script-friend SCRIPT=mystery_intro
-# Or with custom voice:
-make run-script-friend SCRIPT=mystery_intro WARM_VOICE=Achernar
-```
+## Configuration reference
 
-**Windows PowerShell - Direct:**
-```powershell
-python -m yt_tts_app.cli generate `
-  --script mystery_intro `
-  --language-code en-US `
-  --model-name gemini-3.1-flash-tts-preview `
-  --voice-name Algenib `
-  --tone-prompt "Tone: Out loud. Style: Instructional. Pacing: Medium-fast speed but with clear pauses. Energy: Natural. Emphasis: No emphasis. Mood: Direct and straightforward, focusing on clarity and approachability. Pronunciation: Clear and accurate, especially for cooking terms. Overall: Friendly, approachable, and informative, suitable for a home cooking audience." `
-  --max-input-chars 4500 `
-  --output output/mystery_intro-friend.wav `
-  --overwrite
-```
+| Setting | Location |
+|---|---|
+| Generic CLI defaults | `src/yt_tts_app/config.py` |
+| Documentary prompt | `DEFAULT_NARRATION_STYLE_PROMPT` in `src/yt_tts_app/config.py` |
+| Narration wrapper defaults | `Makefile`, `scripts/run-script-narration.ps1` |
+| Gemini SDK routing | `src/yt_tts_app/google_tts.py` |
+| SSML preprocessing | `src/yt_tts_app/ssml.py` |
+| Chunking, dry-run, filename logic | `src/yt_tts_app/cli.py` |
 
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-friend.ps1 -ScriptName mystery_intro
-# Or with custom voice:
-.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -VoiceName Achernar
-```
+## More documentation
 
-### Advanced Options
+- [RUNNING.md](RUNNING.md): setup and operating commands
+- [SSML_ENHANCEMENT_GUIDE.md](SSML_ENHANCEMENT_GUIDE.md): pacing and Cloud TTS SSML behavior
+- [CHANGELOG.md](CHANGELOG.md): notable repository changes
 
-#### Dry Run (Test without generating audio)
+## Safety notes
 
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --dry-run
-```
-
-**Windows PowerShell - Direct:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --dry-run
-```
-
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun
-```
-
-#### Verbose Chunks (Audit chunk-level sizing before synthesis)
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --dry-run --verbose-chunks
-```
-
-**Windows PowerShell - Direct:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --dry-run --verbose-chunks
-```
-
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun -VerboseChunks
-```
-
-#### Custom Pricing Estimate (EUR per 1M characters)
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --dry-run --verbose-chunks --cost-eur-per-1m-chars 24.50
-```
-
-**Windows PowerShell - Direct:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --dry-run --verbose-chunks --cost-eur-per-1m-chars 24.50
-```
-
-**Windows PowerShell - Helper Script:**
-```powershell
-.\scripts\run-script-friend.ps1 -ScriptName mystery_intro -DryRun -VerboseChunks -CostEurPer1MChars 24.50
-```
-
-#### Custom Text (instead of built-in script)
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --text "Hello from Cou"
-```
-
-**Windows PowerShell:**
-```powershell
-python -m yt_tts_app.cli generate --text "Hello from Cou"
-```
-
-#### Custom Output Path
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --output custom_output/my_audio.wav --overwrite
-```
-
-**Windows PowerShell:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --output custom_output/my_audio.wav --overwrite
-```
-
-#### Different Audio Format (MP3)
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --output output/mystery_intro.mp3
-```
-
-**Windows PowerShell:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --output output/mystery_intro.mp3
-```
-
-#### Custom Voice Name
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --script mystery_intro --voice-name Achernar
-```
-
-**Windows PowerShell:**
-```powershell
-python -m yt_tts_app.cli generate --script mystery_intro --voice-name Achernar
-```
-
-### Complete Command Reference
-
-For a full list of all available options:
-
-**Ubuntu/Linux:**
-```bash
-yt-tts generate --help
-```
-
-**Windows PowerShell:**
-```powershell
-python -m yt_tts_app.cli generate --help
-```
-
-## Configuration Reference
-
-Voice and tone configurations are located in multiple places depending on how you want to customize them:
-
-| Location | Setting | Current Value | Edit For |
-|----------|---------|----------------|----------|
-| `src/yt_tts_app/config.py` line 9 | DEFAULT_VOICE_NAME | `en-US-Chirp3-HD-Algenib` | Global default voice |
-| `src/yt_tts_app/config.py` line 10 | DEFAULT_TONE_PROMPT | `None` (empty) | Global default tone |
-| `src/yt_tts_app/cli.py` lines 60-78 | CLI Arguments | `--voice-name`, `--tone-prompt`, `--model-name` | Per-command overrides |
-| `Makefile` line 56 | run-script-narration tone | Documentary narration prompt | Narration tone preset (Linux/Mac) |
-| `Makefile` line 76 | run-script-warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Linux/Mac) |
-| `Makefile` line 94 | run-script-friend tone | Long instructional prompt | Friend tone preset (Linux/Mac) |
-| `scripts/run-script-narration.ps1` line 36-37 | Narration tone | Documentary narration prompt | Narration tone preset (Windows) |
-| `scripts/run-script-warm.ps1` line 36-37 | Warm tone | `"Read aloud in a warm, welcoming tone."` | Warm tone preset (Windows) |
-| `scripts/run-script-friend.ps1` line 36-37 | Friend tone | Long instructional prompt | Friend tone preset (Windows) |
-| `README.md` | Examples | Various | Documentation examples |
-
-**Note:** Makefile, PowerShell, and tone prompts across all three styles (narration, warm, friend) should be kept synchronized for a consistent user experience across platforms.
-
-**To customize for Chronicles of the Unseen:**
-
-1. Update **Makefile** lines 56, 76 & 94 with historical/mysterious tone prompts for all three styles
-2. Update **PowerShell scripts** to match (keep in sync for narration, warm, and friend)
-3. Update **README.md** examples if needed
-4. Optionally update **config.py** for global defaults
-
-## Internal and credit-safety notes
-
-- internal use only
-- `--max-input-chars` defaults to `4500` as a safety margin under the 5,000-byte API content limit
-- inputs longer than `--max-input-chars` are split into multiple requests and merged into one output file
-- `--verbose-chunks` prints per-chunk character count, UTF-8 byte count, and a text preview
-- cost output is shown in EUR; use `--cost-eur-per-1m-chars` (or `--cost-usd-per-1m-chars` with `--eur-per-usd`) to override the estimate rate
-- for Gemini models, the EUR figure is a character-based budget estimate; actual billing is token-based
-- prefer built-in scripts and short inputs to keep costs predictable
-- use `--dry-run` before generation when validating settings
-- use `--tone-prompt` with `--model-name` set to a Gemini TTS model
-- credentials must stay outside the repository
-- Gemini tone prompting may require additional APIs (e.g., Agent Platform/Vertex) in your project
-
-## Security
-
-- This public repository does not grant access to your Google Cloud credits by itself.
-- Your credits can only be used by others if credentials are leaked.
-- Never commit service account JSON keys, tokens, or `.env` files.
-- Never share local ADC files (for example, under `~/.config/gcloud/`).
-- If credentials are exposed, revoke/rotate them immediately in Google Cloud.
-
-## Status
-
-MVP CLI is implemented (scripts listing + audio generation).
+- Never commit `.env`, API keys, service-account JSON, or ADC files.
+- Use `--dry-run` before paid generation.
+- `--max-input-chars` defaults to `4500`; long scripts are split and the generated WAV chunks are combined.
+- Gemini cost figures are character-based budget estimates; actual billing is token/audio based.
+- Re-running the same script + voice + model overwrites that exact output file; changing voice/model creates a separate file.

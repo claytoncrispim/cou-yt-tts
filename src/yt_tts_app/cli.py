@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from .audio import write_audio_file
 from .config import (
@@ -17,8 +22,14 @@ from .config import (
     DEFAULT_TONE_PROMPT,
     DEFAULT_VOICE_NAME,
 )
-from .google_tts import TtsRequest, synthesize
+from .google_tts import TtsRequest, _is_gemini_model_name, _is_gemini_tts_voice, synthesize
 from .scripts import SCRIPTS
+from .ssml import (
+    is_valid_ssml_chunk,
+    preprocess_text_for_ssml,
+    strip_empty_prosody_pairs,
+    wrap_in_speak_tags,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -62,12 +73,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     generate_parser.add_argument(
         "--model-name",
-        help="Optional Google TTS model name (required for tone prompt with Gemini TTS).",
+        default=None,
+        help="Optional Gemini TTS model name (for example: gemini-3.8-flash-tts).",
     )
     generate_parser.add_argument(
         "--tone-prompt",
         default=DEFAULT_TONE_PROMPT,
         help="Optional tone/style instruction sent in input.prompt.",
+    )
+    generate_parser.add_argument(
+        "--enable-prosody",
+        action="store_true",
+        default=False,
+        help=(
+            "Enable SSML prosody enhancements: narrative pacing, dramatic pauses, and pitch modulation. "
+            "If a selected voice rejects SSML, generation retries that chunk as plain text."
+        ),
     )
     generate_parser.add_argument(
         "--sample-rate-hz",
@@ -128,32 +149,77 @@ def _resolve_text(args: argparse.Namespace) -> tuple[str, str]:
     return args.text, "narration"
 
 
+def _sanitize_output_segment(value: str | None) -> str:
+    if not value:
+        return "default"
+    sanitized = re.sub(r"[^A-Za-z0-9._-]", "-", value)
+    sanitized = sanitized.strip("-")
+    return sanitized or "default"
+
+
 def _resolve_output_path(args: argparse.Namespace, stem_name: str) -> Path:
     if args.output:
         return Path(args.output)
-    return Path(DEFAULT_OUTPUT_DIR) / f"{stem_name}.{args.format}"
+    if args.script is None:
+        return Path(DEFAULT_OUTPUT_DIR) / f"{stem_name}.{args.format}"
+
+    gemini_active = _is_gemini_tts_voice(args.voice_name, args.model_name)
+    safe_voice = _sanitize_output_segment(args.voice_name)
+    base_name = f"{stem_name}-narration-{safe_voice}"
+    if gemini_active and args.model_name:
+        safe_model = _sanitize_output_segment(args.model_name)
+        base_name = f"{base_name}-{safe_model}"
+    return Path(DEFAULT_OUTPUT_DIR) / f"{base_name}.{args.format}"
 
 
 def _find_best_split(text: str, start: int, end: int) -> int:
-    # Prefer ending a chunk on sentence punctuation to keep prosody natural.
+    """Find the best split point in text, respecting SSML boundaries.
+
+    Prefers splitting on sentence punctuation or SSML break tags to keep prosody natural.
+    Avoids splitting inside SSML tags (e.g., <prosody>...</prosody> or <break>).
+    """
+    # Prefer ending a chunk on sentence punctuation or SSML break tags
     for index in range(end - 1, start - 1, -1):
         char = text[index]
-        if char not in ".!?":
-            continue
 
-        next_index = index + 1
-        if next_index >= len(text) or text[next_index].isspace() or text[next_index] in '"\'”’)]':
-            return next_index
+        # Check if we're at a sentence boundary
+        if char in ".!?":
+            next_index = index + 1
+            if next_index >= len(text) or text[next_index].isspace() or text[next_index] in '"\'")\']':
+                # Ensure we're not inside SSML tags
+                if not _is_inside_ssml_tag(text, index):
+                    return next_index
 
-    # Fall back to whitespace boundaries.
+        # Check if we're at an SSML break tag (prefer splitting after </break>)
+        if (index > 7 and text[index-8:index] == '</break>') or (index > 6 and text[index-6:index] == '<break'):
+            if not _is_inside_ssml_tag(text, index):
+                return index + 1
+
+    # Fall back to whitespace boundaries, avoiding SSML tags
     split = end
     while split > start and not text[split - 1].isspace():
         split -= 1
-    if split > start:
+    if split > start and not _is_inside_ssml_tag(text, split):
         return split
 
-    # Hard split for very long tokens.
+    # Hard split for very long tokens
     return end
+
+
+def _is_inside_ssml_tag(text: str, index: int) -> bool:
+    """Check if a position is inside an SSML tag (between < and >)."""
+    # Find the last < before this position
+    last_open = text.rfind('<', 0, index)
+    if last_open == -1:
+        return False
+
+    # Find the first > after the last <
+    next_close = text.find('>', last_open)
+    if next_close == -1:
+        return False
+
+    # We're inside a tag if the close comes after our position
+    return next_close >= index
 
 
 def _chunk_text(text: str, max_chars: int) -> list[str]:
@@ -178,6 +244,43 @@ def _chunk_text(text: str, max_chars: int) -> list[str]:
             start += 1
 
     return chunks
+
+
+def _fix_cross_boundary_prosody(chunks: list[str]) -> list[str]:
+    """Balance flat prosody tags across chunk boundaries.
+
+    Tracks exact opening <prosody ...> tags and reopens only active tags in
+    the next chunk, keeping baseline/reveal transitions valid and non-nested.
+    """
+    if len(chunks) <= 1:
+        return chunks
+
+    tag_pattern = re.compile(r'<prosody\b[^>]*>|</prosody>')
+    pending_opens: list[str] = []
+    corrected: list[str] = []
+
+    for chunk in chunks:
+        if pending_opens:
+            chunk = "".join(pending_opens) + chunk
+
+        open_stack: list[str] = []
+        for match in tag_pattern.finditer(chunk):
+            tag = match.group(0)
+            if tag == "</prosody>":
+                if open_stack:
+                    open_stack.pop()
+            else:
+                open_stack.append(tag)
+
+        if open_stack:
+            chunk = chunk + ("</prosody>" * len(open_stack))
+            pending_opens = open_stack.copy()
+        else:
+            pending_opens = []
+
+        corrected.append(strip_empty_prosody_pairs(chunk))
+
+    return corrected
 
 
 def _chunk_preview(text_chunk: str, max_preview_chars: int = 80) -> str:
@@ -207,7 +310,14 @@ def _resolve_cost_eur_per_1m_chars(args: argparse.Namespace) -> tuple[float, str
 
 def _print_chunk_details(text_chunks: list[str], args: argparse.Namespace) -> None:
     eur_per_1m_chars, cost_source = _resolve_cost_eur_per_1m_chars(args)
-    if args.model_name and "gemini" in args.model_name.lower():
+    gemini_active, use_ssml_input, input_mode, transport_mode, model_state, tone_state = _synthesis_mode_state(args)
+    print(
+        "Synthesis payload: "
+        f"voice={args.voice_name}, transport={transport_mode}, input_mode={input_mode}, "
+        f"ssml_prosody={'enabled' if use_ssml_input else 'disabled'}, "
+        f"gemini_payload={'active' if gemini_active else 'omitted'}, model_name={model_state}, tone_prompt={tone_state}"
+    )
+    if gemini_active and args.model_name and "gemini" in args.model_name.lower():
         print(
             "Cost note: Gemini TTS billing is token-based. "
             "Below is a character-based Euro budget estimate only."
@@ -236,27 +346,45 @@ def _print_chunk_details(text_chunks: list[str], args: argparse.Namespace) -> No
     )
 
 
+def _synthesis_mode_state(args: argparse.Namespace) -> tuple[bool, bool, str, str, str, str]:
+    gemini_active = _is_gemini_tts_voice(args.voice_name, args.model_name)
+    use_genai = gemini_active and _is_gemini_model_name(args.model_name)
+    use_ssml_input = args.enable_prosody and not gemini_active
+    input_mode = "ssml" if use_ssml_input else "text"
+    transport_mode = "google-genai" if use_genai else "google-cloud-texttospeech"
+    model_state = args.model_name if (gemini_active and args.model_name) else "omitted"
+    tone_state = "active" if (gemini_active and args.tone_prompt) else "omitted"
+    return gemini_active, use_ssml_input, input_mode, transport_mode, model_state, tone_state
+
+
 def handle_generate(args: argparse.Namespace) -> int:
     text, output_stem = _resolve_text(args)
+
+    gemini_active, use_ssml_input, input_mode, transport_mode, model_state, tone_state = _synthesis_mode_state(args)
+
+    # Apply SSML preprocessing only for non-Gemini voices/models.
+    if use_ssml_input:
+        text = preprocess_text_for_ssml(text, enable_prosody=True)
+
     text_chunks = _chunk_text(text, args.max_input_chars)
 
-    if args.tone_prompt and (not args.model_name or "gemini" not in args.model_name.lower()):
-        raise ValueError(
-            "Tone prompt is only supported with Gemini TTS models. "
-            "Set --model-name to a Gemini model (for example, gemini-3.1-flash-tts-preview)."
-        )
+    # Wrap each chunk in speak tags only when using SSML mode.
+    if use_ssml_input:
+        # First fix cross-boundary prosody tags BEFORE wrapping
+        text_chunks = _fix_cross_boundary_prosody(text_chunks)
+        # Then wrap each chunk in speak tags
+        text_chunks = [wrap_in_speak_tags(chunk) for chunk in text_chunks]
 
     output_path = _resolve_output_path(args, output_stem)
 
     if args.dry_run:
-        tone_suffix = f', tone="{args.tone_prompt}"' if args.tone_prompt else ""
-        model_suffix = f", model={args.model_name}" if args.model_name else ""
-        voice_suffix = f", voice={args.voice_name}" if args.voice_name else ""
         chunk_suffix = f" in {len(text_chunks)} request(s)" if len(text_chunks) > 1 else ""
         print(
             f"Dry run: would generate {len(text)} chars as {args.format} "
-            f"to {output_path} ({args.language_code}, {args.sample_rate_hz} Hz{voice_suffix}{model_suffix}{tone_suffix})"
-            f"{chunk_suffix}."
+            f"to {output_path} ({args.language_code}, {args.sample_rate_hz} Hz, voice={args.voice_name}, "
+            f"transport={transport_mode}, input_mode={input_mode}, ssml_prosody={'enabled' if use_ssml_input else 'disabled'}, "
+            f"gemini_payload={'active' if gemini_active else 'omitted'}, model_name={model_state}, "
+            f"tone_prompt={tone_state}){chunk_suffix}."
         )
         if args.verbose_chunks:
             _print_chunk_details(text_chunks, args)
@@ -275,6 +403,14 @@ def handle_generate(args: argparse.Namespace) -> int:
     for index, text_chunk in enumerate(text_chunks, start=1):
         if len(text_chunks) > 1:
             print(f"Synthesizing chunk {index}/{len(text_chunks)} ({len(text_chunk)} chars)...")
+
+        # Validate SSML chunk when using SSML mode
+        if use_ssml_input and not is_valid_ssml_chunk(text_chunk):
+            raise ValueError(
+                f"Invalid SSML in chunk {index}: unbalanced tags. "
+                "Please check your script for incomplete SSML tags or max-input-chars is too small."
+            )
+
         response_audio_chunks.append(
             synthesize(
                 TtsRequest(
@@ -285,6 +421,7 @@ def handle_generate(args: argparse.Namespace) -> int:
                     sample_rate_hz=args.sample_rate_hz,
                     output_format=args.format,
                     tone_prompt=args.tone_prompt,
+                    is_ssml=use_ssml_input,
                 )
             )
         )
