@@ -149,6 +149,18 @@ def _resolve_text(args: argparse.Namespace) -> tuple[str, str]:
     return args.text, "narration"
 
 
+_GEMINI_CONTROL_MARKER_RE = re.compile(r"\[(?:REVEAL|/REVEAL|BEAT)\]", re.IGNORECASE)
+
+
+def _strip_gemini_control_markers(text: str) -> str:
+    """Strip non-spoken control markers in Gemini text mode."""
+    cleaned = _GEMINI_CONTROL_MARKER_RE.sub("", text)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+\n", "\n", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
 def _sanitize_output_segment(value: str | None) -> str:
     if not value:
         return "default"
@@ -361,6 +373,10 @@ def handle_generate(args: argparse.Namespace) -> int:
     text, output_stem = _resolve_text(args)
 
     gemini_active, use_ssml_input, input_mode, transport_mode, model_state, tone_state = _synthesis_mode_state(args)
+
+    # Gemini path uses plain text; remove control markers so they are not spoken.
+    if gemini_active and not use_ssml_input:
+        text = _strip_gemini_control_markers(text)
 
     # Apply SSML preprocessing only for non-Gemini voices/models.
     if use_ssml_input:
